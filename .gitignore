@@ -16,7 +16,7 @@ venv/
 htmlcov/
 
 # Secrets
-.env.example
+.env
 .env.*
 .env.local
 *.sqlite
