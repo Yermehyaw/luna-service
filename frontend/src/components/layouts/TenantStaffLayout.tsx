@@ -163,24 +163,24 @@ export function TenantStaffLayout({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f6f2] flex flex-col font-sans selection:bg-[#ead9f1] selection:text-[#291E29]">
+    <div className="min-h-screen bg-[#FBF9F5] flex flex-col font-sans selection:bg-[#ead9f1] selection:text-[#291E29]">
       {/* Universal Sticky Top Header Bar */}
-      <header className="sticky top-0 z-40 flex h-[68px] items-center justify-between border-b border-[#4b3650] bg-[#291E29] px-3 text-[#FFF6E9] shadow-lg sm:px-4">
+      <header className="sticky top-0 z-40 flex h-[68px] items-center justify-between border-b border-[#3D2543] bg-[#291E29] px-3 text-[#FFF6E9] shadow-md sm:px-4">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           {/* Hamburger Menu Toggle Button */}
           <button
             type="button"
             onClick={handleToggleSidebar}
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-[#FFA800] hover:text-[#291E29] active:scale-95 transition-all shadow-sm focus:outline-none focus:ring-2 focus:ring-[#FFA800] shrink-0"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-[#FFA800] hover:text-[#291E29] active:scale-95 transition-all shadow-xs focus:outline-none focus:ring-2 focus:ring-[#FFA800] shrink-0"
             aria-label="Toggle navigation sidebar"
             title={isSlim ? 'Open navigation sidebar' : 'Close navigation sidebar'}
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-4 w-4" />
           </button>
 
-          <Link href="/" title="Go to Luna Home" className="flex items-center gap-2 shrink-0 hover:opacity-85 transition">
+          <Link href="/" title="Go to Luna Home" className="flex items-center gap-2 shrink-0 hover:opacity-90 transition">
             {tenant.branding?.logoUrl ? (
-              <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-white p-1 shadow-sm">
+              <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-white p-1 shadow-xs">
                 <img src={tenant.branding.logoUrl} alt={`${tenant.name} logo`} className="h-full w-full object-contain" />
               </span>
             ) : (
@@ -188,7 +188,7 @@ export function TenantStaffLayout({ children }: { children: React.ReactNode }) {
             )}
           </Link>
 
-          <div className="border-l border-white/20 pl-2.5 sm:pl-3 min-w-0">
+          <div className="border-l border-white/15 pl-2.5 sm:pl-3 min-w-0">
             <span className="block text-[9px] font-extrabold uppercase tracking-widest text-[#FFA800] truncate">
               {tenant.businessScale === 'sme' ? 'SME Storefront' : 'Staff Console'}
             </span>
@@ -197,6 +197,7 @@ export function TenantStaffLayout({ children }: { children: React.ReactNode }) {
             </span>
           </div>
         </div>
+
 
         {/* Right Header: Active Logged In User & Quick Role Switcher */}
         <div className="flex items-center gap-2 sm:gap-3">
