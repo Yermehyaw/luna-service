@@ -5,35 +5,25 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { TenantStaffLayout } from '../../../../../components/layouts/TenantStaffLayout';
 import { useTenant } from '../../../../../lib/tenant-context';
 import { getTenantServices } from '../../../../../mock/services';
+import { useBranchRealtime } from '../../../../../lib/use-realtime';
 import {
-  LayoutDashboard,
-  Users,
-  Ticket,
-  CheckCircle2,
-  Clock,
-  Play,
-  Check,
-  BellRing,
-  Plus,
-  RefreshCw,
-  ExternalLink,
-  Megaphone,
-  Smartphone,
-  MessageSquare,
   Sparkles,
+  Plus,
   Send,
   X,
-  AlertCircle,
   Calendar,
-  Building,
-  UserCheck,
-  ArrowRight,
-  TrendingUp,
-  FileText,
   Camera,
-  Share2,
-  Trash2,
+  ExternalLink,
+  MessageSquare,
+  BellRing,
+  Play,
+  Check,
   CheckCheck,
+  CheckCircle2,
+  Clock,
+  Phone,
+  Search,
+  Filter,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -57,6 +47,7 @@ export interface OperationsBooking {
   windowTime: string;
   station: string;
   status: OperationalStatus;
+  paymentStatus?: 'PAID' | 'PAY_IN_PERSON';
   isLoyalty?: boolean;
   referencePhoto?: string;
   attachedDocName?: string;
@@ -88,6 +79,7 @@ function StaffOperationsContent() {
       windowTime: '10:00–10:45 AM',
       station: 'Station 1 · Main Mirror',
       status: 'CONFIRMED',
+      paymentStatus: 'PAID',
       isLoyalty: true,
       referencePhoto: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=600&q=80',
       attachedDocName: 'soft-glam-lookbook.jpg',
@@ -106,6 +98,7 @@ function StaffOperationsContent() {
       windowTime: '10:45–11:30 AM',
       station: 'Station 2 · Wash Bay',
       status: 'NOTIFIED',
+      paymentStatus: 'PAY_IN_PERSON',
       isLoyalty: false,
       notifiedAt: '10:15 AM',
     },
@@ -122,6 +115,7 @@ function StaffOperationsContent() {
       windowTime: '11:30–12:15 PM',
       station: 'Station 1 · Main Mirror',
       status: 'SERVING',
+      paymentStatus: 'PAID',
       isLoyalty: true,
       referencePhoto: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=600&q=80',
       attachedDocName: 'braid-pattern-spec.pdf',
@@ -138,6 +132,7 @@ function StaffOperationsContent() {
       windowTime: '01:00–01:45 PM',
       station: 'Station 3',
       status: 'NOTIFIED',
+      paymentStatus: 'PAY_IN_PERSON',
       isLoyalty: false,
     },
     {
@@ -151,9 +146,38 @@ function StaffOperationsContent() {
       windowTime: '09:00–09:45 AM',
       station: 'Station 1',
       status: 'DONE',
+      paymentStatus: 'PAID',
       isLoyalty: true,
     },
   ]);
+
+  // Connect live WebSocket for real-time ticket arrival
+  useBranchRealtime({
+    businessId: tenant?.id,
+    branchId: 'main-branch',
+    enabled: Boolean(tenant?.id),
+    onTicketCreated: (ticket) => {
+      const code = ticket.ticket_number || `${ticketPrefix}-${Math.floor(100 + Math.random() * 900)}`;
+      setBookings((prev) => [
+        {
+          id: `ticket-${ticket.id || Date.now()}`,
+          code,
+          customerName: ticket.customer_name || 'Walk-in Client',
+          phone: (ticket as any).customer_phone || (ticket as any).phone || '0800 000 0000',
+          email: ticket.customer_email || undefined,
+          service: defaultServiceName,
+          servicePrice: '₦15,000',
+          slotTime: 'Upcoming',
+          windowTime: 'Next Available',
+          station: 'Station 1',
+          status: 'NOTIFIED',
+          paymentStatus: 'PAY_IN_PERSON',
+          notifiedAt: 'Just now',
+        },
+        ...prev,
+      ]);
+    },
+  });
 
   // Modals state
   const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<OperationsBooking | null>(null);
@@ -170,6 +194,7 @@ function StaffOperationsContent() {
   const [manualSocialHandle, setManualSocialHandle] = useState('');
   const [manualServiceId, setManualServiceId] = useState('');
   const [manualSlotTime, setManualSlotTime] = useState('12:00 PM');
+  const [manualPaymentType, setManualPaymentType] = useState<'PAID' | 'PAY_IN_PERSON'>('PAY_IN_PERSON');
 
   // Quick Broadcast composer state
   const [broadcastMessage, setBroadcastMessage] = useState('');
@@ -184,7 +209,7 @@ function StaffOperationsContent() {
   const completedToday = bookings.filter((b) => b.status === 'DONE').length;
   const inServiceNow = bookings.filter((b) => b.status === 'SERVING').length;
   const waitingOrNotified = bookings.filter((b) => b.status === 'NOTIFIED' || b.status === 'CONFIRMED').length;
-  const paceMinutesAvg = 18; // 18m average pace per client, queried from backend analytics pipeline
+  const paceMinutesAvg = 18;
 
   // Automated Progress: Notify a customer
   const handleNotifyCustomer = (id: string) => {
@@ -276,6 +301,7 @@ function StaffOperationsContent() {
       windowTime: `${manualSlotTime} Window`,
       station: selectedSvc?.station || 'Station 1',
       status: 'NOTIFIED',
+      paymentStatus: manualPaymentType,
       isLoyalty: Boolean(manualSocialHandle),
       notifiedAt: 'Just now',
     };
@@ -305,38 +331,48 @@ function StaffOperationsContent() {
     });
   }, [bookings, statusFilter, searchQuery]);
 
+  // Helper for WhatsApp link
+  const getWhatsAppLink = (b: OperationsBooking) => {
+    const rawDigits = b.phone.replace(/[^0-9]/g, '');
+    const intlPhone = rawDigits.startsWith('0') ? `234${rawDigits.slice(1)}` : rawDigits;
+    const msg = encodeURIComponent(
+      `Hello ${b.customerName}, this is ${tenant.name}. Reaching out regarding your appointment [${b.code}] for ${b.service} at ${b.slotTime}. We're excited to see you!`
+    );
+    return `https://wa.me/${intlPhone}?text=${msg}`;
+  };
+
   return (
     <TenantStaffLayout>
       <div className="mx-auto max-w-6xl space-y-6 pb-16 font-sans">
         {/* Operations Overview Greeting & English Daily Analytics */}
-        <header className="rounded-3xl bg-gradient-to-r from-[#291E29] via-[#3a203d] to-[#291E29] p-6 sm:p-8 text-white shadow-lg space-y-4">
+        <header className="rounded-3xl bg-[#291E29] p-6 sm:p-8 text-white shadow-md border border-white/5 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FFA800]/20 px-3 py-1 text-xs font-bold text-[#FFA800] border border-[#FFA800]/30 mb-2">
-                <Sparkles className="h-3.5 w-3.5" />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FFA800]/15 px-3 py-1 text-xs font-bold text-[#FFA800] border border-[#FFA800]/30 mb-2">
+                <Sparkles size={14} className="text-[#FFA800]" />
                 <span>Daily Store &amp; Studio Operations</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                 Welcome back, {tenant.name} Team!
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mt-1">
-                Here is your live daily schedule. Bookings progress automatically from 30-min PWA arrival notifications to in-service and completed orders.
+                Manage today&apos;s appointments, automatic 30-min PWA arrival notifications, and send instant WhatsApp alerts with one click.
               </p>
             </div>
 
             <button
               type="button"
               onClick={() => setShowAddBookingModal(true)}
-              className="flex items-center justify-center gap-2 rounded-2xl bg-[#FFA800] hover:bg-amber-400 text-[#291E29] px-5 py-3 text-xs font-extrabold shadow-md transition active:scale-95 shrink-0"
+              className="flex items-center justify-center gap-2 rounded-2xl bg-[#FFA800] hover:bg-amber-400 text-[#291E29] px-5 py-3 text-xs font-extrabold shadow-md transition active:scale-[0.98] shrink-0"
             >
-              <Plus className="h-4 w-4" />
+              <Plus size={16} />
               <span>Add Walk-In / Manual Booking</span>
             </button>
           </div>
 
           {/* 4 Clear English Analytics Tiles */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
-            <div className="rounded-2xl bg-white/10 backdrop-blur-sm border border-white/10 p-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-4 transition hover:bg-white/[0.08]">
               <span className="text-[10px] font-extrabold text-[#FFA800] uppercase tracking-wider block">
                 Booked Today
               </span>
@@ -346,7 +382,7 @@ function StaffOperationsContent() {
               <span className="text-[11px] text-slate-300 font-medium">appointments on schedule</span>
             </div>
 
-            <div className="rounded-2xl bg-white/10 backdrop-blur-sm border border-white/10 p-4">
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-4 transition hover:bg-white/[0.08]">
               <span className="text-[10px] font-extrabold text-emerald-400 uppercase tracking-wider block">
                 Today&apos;s Pace
               </span>
@@ -356,7 +392,7 @@ function StaffOperationsContent() {
               <span className="text-[11px] text-slate-300 font-medium">avg turn · running on time</span>
             </div>
 
-            <div className="rounded-2xl bg-white/10 backdrop-blur-sm border border-white/10 p-4">
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-4 transition hover:bg-white/[0.08]">
               <span className="text-[10px] font-extrabold text-sky-400 uppercase tracking-wider block">
                 In Service
               </span>
@@ -366,7 +402,7 @@ function StaffOperationsContent() {
               <span className="text-[11px] text-slate-300 font-medium">clients currently being attended</span>
             </div>
 
-            <div className="rounded-2xl bg-white/10 backdrop-blur-sm border border-white/10 p-4">
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-4 transition hover:bg-white/[0.08]">
               <span className="text-[10px] font-extrabold text-amber-300 uppercase tracking-wider block">
                 Completed
               </span>
@@ -382,7 +418,7 @@ function StaffOperationsContent() {
         {broadcastSentNotice && (
           <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs font-bold text-emerald-900 shadow-sm flex items-center justify-between animate-in fade-in">
             <div className="flex items-center gap-2">
-              <CheckCheck className="h-4 w-4 text-emerald-600" />
+              <CheckCheck size={16} className="text-emerald-600" />
               <span>{broadcastSentNotice}</span>
             </div>
             <button onClick={() => setBroadcastSentNotice(null)} className="text-emerald-700 underline font-extrabold text-xs">
@@ -392,15 +428,15 @@ function StaffOperationsContent() {
         )}
 
         {/* United Section: Quick Broadcast to All Today's Bookings */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+        <div className="luna-card p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded-xl bg-purple-100 text-[#702D7B] flex items-center justify-center font-bold">
-                <Megaphone className="h-3.5 w-3.5" />
+            <div className="flex items-center gap-2.5">
+              <div className="h-8 w-8 rounded-xl bg-purple-100 text-[#702D7B] flex items-center justify-center font-bold">
+                <Send size={15} />
               </div>
               <div>
                 <h3 className="text-xs font-extrabold text-slate-900">Send PWA Broadcast to Today&apos;s Booked Clients</h3>
-                <p className="text-[10px] text-slate-500">Delivered as an instant push alert to client phones</p>
+                <p className="text-[10px] text-slate-500">Instant push notification delivered to all customer phones</p>
               </div>
             </div>
             <span className="text-[11px] font-bold text-slate-400">
@@ -419,16 +455,16 @@ function StaffOperationsContent() {
             <button
               type="submit"
               disabled={!broadcastMessage.trim()}
-              className="rounded-2xl bg-[#702D7B] hover:bg-[#52215A] disabled:opacity-50 text-white px-5 py-2.5 text-xs font-extrabold shadow-sm transition active:scale-95 flex items-center gap-1.5 shrink-0"
+              className="rounded-2xl bg-[#702D7B] hover:bg-[#52215A] disabled:opacity-50 text-white px-5 py-2.5 text-xs font-extrabold shadow-sm transition active:scale-[0.98] flex items-center gap-1.5 shrink-0"
             >
-              <Send className="h-3.5 w-3.5" />
+              <Send size={14} />
               <span>Broadcast Now</span>
             </button>
           </form>
         </div>
 
-        {/* Operational Appointments Table & Queue List */}
-        <div className="rounded-3xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+        {/* Operational Appointments Table & Schedule List */}
+        <div className="luna-card overflow-hidden">
           {/* Table Controls: Search & Status Filters */}
           <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -437,7 +473,7 @@ function StaffOperationsContent() {
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition active:scale-[0.98] ${
                     statusFilter === st
                       ? 'bg-[#291E29] text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -448,14 +484,15 @@ function StaffOperationsContent() {
               ))}
             </div>
 
-            <div className="w-full sm:w-64">
+            <div className="w-full sm:w-64 relative">
               <input
                 type="text"
                 placeholder="Search name, code, handle..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#702D7B]"
+                className="w-full rounded-xl border border-slate-200 pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#702D7B]"
               />
+              <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
             </div>
           </div>
 
@@ -476,14 +513,14 @@ function StaffOperationsContent() {
                 return (
                   <div
                     key={b.id}
-                    className="p-4 sm:p-5 hover:bg-slate-50/70 transition flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    className="p-4 sm:p-5 hover:bg-slate-50/80 transition flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
                     {/* Left: Code, Customer & Service Info */}
                     <div
                       className="flex items-start gap-3.5 cursor-pointer flex-1 min-w-0"
                       onClick={() => setSelectedBookingForDetail(b)}
                     >
-                      <div className="rounded-2xl bg-purple-50 border border-purple-200 p-2.5 text-center min-w-[72px] shrink-0">
+                      <div className="rounded-2xl bg-purple-50 border border-purple-200 p-2.5 text-center min-w-[76px] shrink-0">
                         <span className="text-xs font-black font-mono text-[#702D7B] block">
                           {b.code}
                         </span>
@@ -492,8 +529,8 @@ function StaffOperationsContent() {
                         </span>
                       </div>
 
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2">
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <h4 className="font-extrabold text-slate-900 text-sm truncate flex items-center gap-1.5">
                             <span>{b.customerName}</span>
                             {b.isLoyalty && (
@@ -503,8 +540,19 @@ function StaffOperationsContent() {
                             )}
                           </h4>
                           {b.socialHandle && (
-                            <span className="text-[10px] font-mono font-bold text-purple-700 bg-purple-50 px-2 py-0.2 rounded-full border border-purple-200">
+                            <span className="text-[10px] font-mono font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">
                               {b.socialHandle}
+                            </span>
+                          )}
+                          {b.paymentStatus === 'PAID' ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                              <CheckCircle2 size={11} className="text-emerald-600" />
+                              <span>Paid Online</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                              <Clock size={11} className="text-amber-600" />
+                              <span>Pay at Studio</span>
                             </span>
                           )}
                         </div>
@@ -513,11 +561,14 @@ function StaffOperationsContent() {
                           {b.service} · <strong className="text-slate-800">{b.servicePrice}</strong> · {b.station}
                         </p>
 
-                        <div className="flex items-center gap-3 text-[11px] text-slate-400">
-                          <span>Phone: {b.phone}</span>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                          <span className="flex items-center gap-1">
+                            <Phone size={12} className="text-slate-400" />
+                            <span>{b.phone}</span>
+                          </span>
                           {b.attachedDocName && (
-                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-50 px-2 py-0.2 rounded-md border border-emerald-200">
-                              <Camera className="h-3 w-3" /> Lookbook doc attached
+                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                              <Camera size={12} /> Lookbook attached
                             </span>
                           )}
                         </div>
@@ -543,19 +594,31 @@ function StaffOperationsContent() {
                       </span>
                     </div>
 
-                    {/* Right: Operational Actions (Notify, Serving, Done, Reschedule, Cancel) */}
+                    {/* Right: Operational Actions (WhatsApp 1-Click, Notify, Serving, Done, Reschedule, Cancel) */}
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {/* Direct 1-Click WhatsApp Alert */}
+                      <a
+                        href={getWhatsAppLink(b)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 text-xs font-bold transition active:scale-[0.98]"
+                        title="Chat or send appointment reminder via WhatsApp"
+                      >
+                        <MessageSquare size={13} className="text-emerald-600" />
+                        <span>WhatsApp</span>
+                      </a>
+
                       {!isDone && !isCancelled && (
                         <>
                           {isNotified && (
                             <button
                               type="button"
                               onClick={() => handleNotifyCustomer(b.id)}
-                              className="flex items-center gap-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-3 py-1.5 text-xs font-bold transition shadow-2xs"
-                              title="Send 30-min PWA arrival ping"
+                              className="flex items-center gap-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-3 py-1.5 text-xs font-bold transition active:scale-[0.98]"
+                              title="Send 30-min PWA arrival alert"
                             >
-                              <BellRing className="h-3.5 w-3.5 text-amber-600" />
-                              <span>Notify Again</span>
+                              <BellRing size={13} className="text-amber-600" />
+                              <span>Notify PWA</span>
                             </button>
                           )}
 
@@ -563,9 +626,9 @@ function StaffOperationsContent() {
                             <button
                               type="button"
                               onClick={() => handleStartServing(b.id)}
-                              className="flex items-center gap-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 px-3 py-1.5 text-xs font-bold transition shadow-2xs"
+                              className="flex items-center gap-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 px-3 py-1.5 text-xs font-bold transition active:scale-[0.98]"
                             >
-                              <Play className="h-3.5 w-3.5 text-blue-600" />
+                              <Play size={13} className="text-blue-600" />
                               <span>Start Service</span>
                             </button>
                           )}
@@ -574,9 +637,9 @@ function StaffOperationsContent() {
                             <button
                               type="button"
                               onClick={() => handleMarkDone(b.id)}
-                              className="flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-extrabold transition shadow-sm"
+                              className="flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-extrabold transition active:scale-[0.98]"
                             >
-                              <Check className="h-3.5 w-3.5" />
+                              <Check size={13} />
                               <span>Tick as Done</span>
                             </button>
                           )}
@@ -588,7 +651,7 @@ function StaffOperationsContent() {
                               setNewRescheduleTime(b.slotTime);
                               setRescheduleModalOpen(true);
                             }}
-                            className="rounded-xl border border-slate-200 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 transition"
+                            className="rounded-xl border border-slate-200 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 transition active:scale-[0.98]"
                           >
                             Reschedule
                           </button>
@@ -599,10 +662,10 @@ function StaffOperationsContent() {
                         <button
                           type="button"
                           onClick={() => handleCancelBooking(b.id)}
-                          className="rounded-xl p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                          className="rounded-xl p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition active:scale-[0.98]"
                           title="Cancel Appointment"
                         >
-                          <X className="h-4 w-4" />
+                          <X size={15} />
                         </button>
                       )}
                     </div>
@@ -626,7 +689,7 @@ function StaffOperationsContent() {
                     <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-1.5">
                       <span>{selectedBookingForDetail.customerName}</span>
                       {selectedBookingForDetail.isLoyalty && (
-                        <span className="text-[10px] bg-amber-100 text-amber-900 font-extrabold px-2 py-0.2 rounded-full border border-amber-200">
+                        <span className="text-[10px] bg-amber-100 text-amber-900 font-extrabold px-2 py-0.5 rounded-full border border-amber-200">
                           Loyalty VIP
                         </span>
                       )}
@@ -636,8 +699,8 @@ function StaffOperationsContent() {
                     </p>
                   </div>
                 </div>
-                <button onClick={() => setSelectedBookingForDetail(null)} className="text-slate-400 hover:text-slate-600">
-                  ✕
+                <button onClick={() => setSelectedBookingForDetail(null)} className="text-slate-400 hover:text-slate-600 p-1">
+                  <X size={18} />
                 </button>
               </div>
 
@@ -666,7 +729,7 @@ function StaffOperationsContent() {
               {/* Attached Style Lookbook Photo or Spec Document */}
               <div className="space-y-2">
                 <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <Camera className="h-4 w-4 text-[#702D7B]" />
+                  <Camera size={15} className="text-[#702D7B]" />
                   <span>Customer Lookbook &amp; Order Document</span>
                 </h4>
 
@@ -686,7 +749,7 @@ function StaffOperationsContent() {
                         className="text-[#702D7B] hover:underline flex items-center gap-1"
                       >
                         <span>Open full view</span>
-                        <ExternalLink className="h-3 w-3" />
+                        <ExternalLink size={12} />
                       </a>
                     </div>
                   </div>
@@ -708,7 +771,7 @@ function StaffOperationsContent() {
                 <button
                   type="button"
                   onClick={() => setSelectedBookingForDetail(null)}
-                  className="rounded-xl bg-[#291E29] hover:bg-[#341539] text-white px-4 py-2 text-xs font-bold"
+                  className="rounded-xl bg-[#291E29] hover:bg-[#341539] text-white px-4 py-2 text-xs font-bold transition active:scale-[0.98]"
                 >
                   Close
                 </button>
@@ -723,12 +786,14 @@ function StaffOperationsContent() {
             <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-[#702D7B]" />
+                  <Calendar size={16} className="text-[#702D7B]" />
                   <h3 className="text-sm font-extrabold text-slate-900">
                     Reschedule Appointment for {bookingToReschedule.customerName}
                   </h3>
                 </div>
-                <button onClick={() => setRescheduleModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+                <button onClick={() => setRescheduleModalOpen(false)} className="text-slate-400 hover:text-slate-600 p-1">
+                  <X size={16} />
+                </button>
               </div>
 
               <div className="space-y-3 text-xs">
@@ -738,7 +803,7 @@ function StaffOperationsContent() {
                     type="date"
                     value={newRescheduleDate}
                     onChange={(e) => setNewRescheduleDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#702D7B]"
                   />
                 </div>
 
@@ -747,7 +812,7 @@ function StaffOperationsContent() {
                   <select
                     value={newRescheduleTime}
                     onChange={(e) => setNewRescheduleTime(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 font-bold focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-[#702D7B]"
                   >
                     <option value="11:00 AM">11:00 AM</option>
                     <option value="12:00 PM">12:00 PM</option>
@@ -759,7 +824,7 @@ function StaffOperationsContent() {
                 </div>
 
                 <div className="rounded-xl bg-purple-50 border border-purple-200 p-3 text-[11px] text-purple-900 leading-relaxed">
-                  📱 <strong>Automated PWA Alert:</strong> When saved, an instant push notification will be delivered to {bookingToReschedule.customerName}&apos;s device with a button to accept the updated schedule or inquire via social chat.
+                  📱 <strong>Automated PWA Alert:</strong> When saved, an instant push notification will be delivered to {bookingToReschedule.customerName}&apos;s device with a button to accept the updated schedule or inquire via WhatsApp.
                 </div>
               </div>
 
@@ -767,14 +832,14 @@ function StaffOperationsContent() {
                 <button
                   type="button"
                   onClick={() => setRescheduleModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition active:scale-[0.98]"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmReschedule}
-                  className="rounded-xl bg-[#702D7B] hover:bg-[#52215A] px-5 py-2 text-xs font-extrabold text-white shadow-md"
+                  className="rounded-xl bg-[#702D7B] hover:bg-[#52215A] px-5 py-2 text-xs font-extrabold text-white shadow-md transition active:scale-[0.98]"
                 >
                   Save &amp; Notify Customer
                 </button>
@@ -789,12 +854,14 @@ function StaffOperationsContent() {
             <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
-                  <Plus className="h-4 w-4 text-[#FFA800]" />
+                  <Plus size={16} className="text-[#FFA800]" />
                   <h3 className="text-sm font-extrabold text-slate-900">
                     Add Walk-in or External Booking
                   </h3>
                 </div>
-                <button onClick={() => setShowAddBookingModal(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+                <button onClick={() => setShowAddBookingModal(false)} className="text-slate-400 hover:text-slate-600 p-1">
+                  <X size={16} />
+                </button>
               </div>
 
               <form onSubmit={handleAddManualBooking} className="space-y-3 text-xs">
@@ -838,7 +905,7 @@ function StaffOperationsContent() {
                   <select
                     value={manualServiceId}
                     onChange={(e) => setManualServiceId(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 font-bold focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-[#702D7B]"
                   >
                     {tenantServices.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -848,33 +915,47 @@ function StaffOperationsContent() {
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Allot Arrival Slot</label>
-                  <select
-                    value={manualSlotTime}
-                    onChange={(e) => setManualSlotTime(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 font-bold focus:outline-none"
-                  >
-                    <option value="Now / In Chair">Now / In Chair</option>
-                    <option value="11:00 AM">11:00 AM</option>
-                    <option value="12:00 PM">12:00 PM</option>
-                    <option value="01:30 PM">01:30 PM</option>
-                    <option value="02:30 PM">02:30 PM</option>
-                    <option value="04:00 PM">04:00 PM</option>
-                  </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Arrival Slot</label>
+                    <select
+                      value={manualSlotTime}
+                      onChange={(e) => setManualSlotTime(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-[#702D7B]"
+                    >
+                      <option value="Now / In Chair">Now / In Chair</option>
+                      <option value="11:00 AM">11:00 AM</option>
+                      <option value="12:00 PM">12:00 PM</option>
+                      <option value="01:30 PM">01:30 PM</option>
+                      <option value="02:30 PM">02:30 PM</option>
+                      <option value="04:00 PM">04:00 PM</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Payment Method</label>
+                    <select
+                      value={manualPaymentType}
+                      onChange={(e) => setManualPaymentType(e.target.value as 'PAID' | 'PAY_IN_PERSON')}
+                      className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-[#702D7B]"
+                    >
+                      <option value="PAY_IN_PERSON">Pay at Studio</option>
+                      <option value="PAID">Paid (POS / Cash)</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div className="pt-2 flex items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setShowAddBookingModal(false)}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition active:scale-[0.98]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="rounded-xl bg-[#291E29] hover:bg-[#341539] px-5 py-2 text-xs font-extrabold text-[#FFA800] shadow-md"
+                    className="rounded-xl bg-[#291E29] hover:bg-[#341539] px-5 py-2 text-xs font-extrabold text-[#FFA800] shadow-md transition active:scale-[0.98]"
                   >
                     Confirm &amp; Allot Slot
                   </button>
