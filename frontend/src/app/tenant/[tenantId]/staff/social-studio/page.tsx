@@ -53,6 +53,7 @@ import {
   ChevronRight,
   Trash2,
   Edit3,
+  Smartphone,
   Image as ImageIcon,
 } from 'lucide-react';
 
@@ -584,7 +585,7 @@ export default function SocialStudioPage() {
   };
 
   // AI draft generator
-  const handleDraftWithAi = async () => {
+  const handleDraftWithAi = async (customInstruction?: string) => {
     if (!activeConversation) return;
     if (!useCredit()) return;
     setIsGeneratingAi(true);
@@ -593,7 +594,7 @@ export default function SocialStudioPage() {
 Draft an empathetic, prompt, brand-aligned response to this customer:
 Customer handle: ${activeConversation.authorHandle}
 Message: "${activeConversation.preview}"
-Keep the reply under 3 sentences. Provide a clear solution or immediate booking link.`;
+${customInstruction ? `Special Instruction: ${customInstruction}` : 'Keep the reply under 3 sentences. Provide a clear solution or immediate booking link.'}`;
 
       const aiReply = await generateAiContent({
         prompt,
@@ -1111,38 +1112,93 @@ Keep the reply under 3 sentences. Provide a clear solution or immediate booking 
 
                   {/* MENTIONS RESTRICTION BANNER OR COMPOSER */}
                   {activeConversation.canReply === false || activeConversation.kind === 'mention' ? (
-                    <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2 text-xs">
+                    <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 space-y-3 text-xs">
                       <div className="flex items-center gap-2 text-amber-950 font-extrabold">
-                        <ShieldAlert className="h-4 w-4 text-amber-600" />
+                        <ShieldAlert size={16} className="text-amber-600 shrink-0" />
                         <span>Mentions cannot be replied to due to strict usage policies</span>
                       </div>
                       <p className="text-[11px] text-amber-900 leading-relaxed">
                         Public social media mentions cannot be directly replied to via third-party APIs. To convert this customer, invite them via your bio link or prompt them to send a direct message (DM).
                       </p>
-                      <div className="pt-1">
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
                         <button
                           type="button"
                           onClick={handleCopyBioLink}
-                          className="rounded-xl bg-[#291E29] text-[#FFA800] px-3.5 py-1.5 text-[11px] font-bold"
+                          className="rounded-xl bg-[#291E29] hover:bg-[#341539] text-[#FFA800] px-3.5 py-1.5 text-[11px] font-extrabold transition active:scale-[0.98] flex items-center gap-1.5 shadow-xs"
                         >
-                          Copy Bio Link to Share
+                          <Copy size={12} />
+                          <span>{bioCopied ? 'Bio Link Copied!' : 'Copy Bio Link'}</span>
                         </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const dmInvite = `Hey ${activeConversation.authorHandle}! Thanks for the shoutout. Drop us a DM or book directly via our bio link (https://${tenant.slug}.withluna.tech) to claim your priority appointment window! ✨`;
+                            if (navigator.clipboard) {
+                              navigator.clipboard.writeText(dmInvite);
+                              setActionNotice('DM invite template copied to clipboard! Paste into the native platform.');
+                              setTimeout(() => setActionNotice(null), 3000);
+                            }
+                          }}
+                          className="rounded-xl border border-amber-300 bg-white hover:bg-amber-100/60 text-amber-950 px-3.5 py-1.5 text-[11px] font-bold transition active:scale-[0.98] flex items-center gap-1.5 shadow-2xs"
+                        >
+                          <MessageSquare size={12} className="text-amber-700" />
+                          <span>Copy DM Invite Template</span>
+                        </button>
+
+                        <a
+                          href={
+                            activeConversation.platform === 'instagram'
+                              ? `https://instagram.com/${activeConversation.authorHandle.replace(/^@/, '')}`
+                              : activeConversation.platform === 'x'
+                              ? `https://x.com/${activeConversation.authorHandle.replace(/^@/, '')}`
+                              : activeConversation.platform === 'tiktok'
+                              ? `https://tiktok.com/@${activeConversation.authorHandle.replace(/^@/, '')}`
+                              : '#'
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 px-3 py-1.5 text-[11px] font-bold transition active:scale-[0.98] flex items-center gap-1.5 ml-auto"
+                        >
+                          <span>Open in App</span>
+                          <ExternalLink size={12} />
+                        </a>
                       </div>
                     </div>
                   ) : (
                     /* Active Composer for DMs & Comments */
                     <div className="space-y-3 pt-2 border-t border-slate-100">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <button
                           type="button"
-                          onClick={handleDraftWithAi}
+                          onClick={() => handleDraftWithAi()}
                           disabled={isGeneratingAi}
-                          className="flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 text-xs font-bold transition shadow-xs disabled:opacity-50"
+                          className="flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 text-xs font-bold transition shadow-xs disabled:opacity-50 active:scale-[0.98]"
                         >
-                          <Sparkles className={`h-3.5 w-3.5 ${isGeneratingAi ? 'animate-spin' : ''}`} />
+                          <Sparkles size={13} className={isGeneratingAi ? 'animate-spin' : ''} />
                           <span>{isGeneratingAi ? 'Drafting with AI...' : 'Draft with AI (1 SC)'}</span>
                         </button>
                         <span className="text-[10px] text-slate-400">1 SC consumed on outbound reply</span>
+                      </div>
+
+                      {/* Quick AI suggestion chips */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-slate-400 mr-1">Quick Prompts:</span>
+                        {[
+                          { label: '✨ Catchy Hook', prompt: 'Write an engaging, friendly reply with an enthusiastic opening hook' },
+                          { label: '🎟️ Booking Link', prompt: 'Invite them warmly to book their appointment pass via our bio link' },
+                          { label: '⚡ Short & Punchy', prompt: 'Make the reply warm, direct, and under 120 characters' },
+                          { label: '💬 WhatsApp CTA', prompt: 'Suggest continuing on WhatsApp for instant confirmation' },
+                        ].map((chip) => (
+                          <button
+                            key={chip.label}
+                            type="button"
+                            onClick={() => handleDraftWithAi(chip.prompt)}
+                            className="rounded-full bg-purple-50 hover:bg-purple-100 text-[#702D7B] border border-purple-200/60 px-2.5 py-0.5 text-[10px] font-semibold transition active:scale-[0.98]"
+                          >
+                            {chip.label}
+                          </button>
+                        ))}
                       </div>
 
                       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#702D7B]">
@@ -1161,7 +1217,7 @@ Keep the reply under 3 sentences. Provide a clear solution or immediate booking 
                           onClick={() => setTicketModalOpen(true)}
                           className="flex items-center gap-1 text-xs font-bold text-[#702D7B] hover:underline"
                         >
-                          <Ticket className="h-3.5 w-3.5 text-[#FFA800]" />
+                          <Ticket size={14} className="text-[#FFA800]" />
                           <span>Attach Booking Pass Link</span>
                         </button>
 
@@ -1169,9 +1225,9 @@ Keep the reply under 3 sentences. Provide a clear solution or immediate booking 
                           type="button"
                           onClick={handleSendMessage}
                           disabled={!replyText.trim()}
-                          className="flex items-center gap-1.5 rounded-xl bg-[#291E29] hover:bg-[#341539] text-[#FFF6E9] px-4 py-2 text-xs font-extrabold shadow-sm transition active:scale-95 disabled:opacity-40"
+                          className="flex items-center gap-1.5 rounded-xl bg-[#291E29] hover:bg-[#341539] text-[#FFF6E9] px-4 py-2 text-xs font-extrabold shadow-sm transition active:scale-[0.98] disabled:opacity-40"
                         >
-                          <Send className="h-3.5 w-3.5 text-[#FFA800]" />
+                          <Send size={14} className="text-[#FFA800]" />
                           <span>Send Reply</span>
                         </button>
                       </div>
@@ -1348,22 +1404,22 @@ Keep the reply under 3 sentences. Provide a clear solution or immediate booking 
           </div>
         )}
 
-        {/* DATE & POST MANAGER MODAL */}
+        {/* DATE & POST MANAGER MODAL WITH LIVE PHONE PREVIEW */}
         {dayModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in">
-            <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
+            <div className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white p-6 sm:p-7 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
               {/* Modal Header */}
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="h-9 w-9 rounded-2xl bg-purple-100 text-[#702D7B] flex items-center justify-center font-bold">
-                    <Calendar className="h-5 w-5" />
+                    <Calendar size={18} />
                   </div>
                   <div>
                     <h3 className="text-sm font-black text-slate-900">
                       Scheduled Posts for {selectedCalendarDate}
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Create, edit, or delete reminders across one or many platforms
+                      Create, edit, or delete reminders across one or many platforms with real-time phone preview
                     </p>
                   </div>
                 </div>
@@ -1398,11 +1454,11 @@ Keep the reply under 3 sentences. Provide a clear solution or immediate booking 
                 </div>
 
                 {postsOnSelectedDate.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-5 text-center text-xs text-slate-500">
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center text-xs text-slate-500">
                     No posts scheduled for this date yet. Create one below!
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     {postsOnSelectedDate.map((post) => (
                       <div
                         key={post.id}
@@ -1416,7 +1472,7 @@ Keep the reply under 3 sentences. Provide a clear solution or immediate booking 
                           {/* Platforms & Time */}
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="inline-flex items-center gap-1 rounded-md bg-[#291E29] text-[#FFA800] px-2 py-0.5 text-[10px] font-black">
-                              <Clock className="h-2.5 w-2.5" />
+                              <Clock size={11} />
                               <span>{post.scheduledAt.split('T')[1] || '10:00'}</span>
                             </span>
 
@@ -1463,19 +1519,19 @@ Keep the reply under 3 sentences. Provide a clear solution or immediate booking 
                           <button
                             type="button"
                             onClick={() => handleEditScheduledPost(post)}
-                            className="flex items-center gap-1 rounded-xl bg-purple-50 hover:bg-purple-100 text-[#702D7B] px-2.5 py-1.5 text-xs font-bold transition"
+                            className="flex items-center gap-1 rounded-xl bg-purple-50 hover:bg-purple-100 text-[#702D7B] px-2.5 py-1.5 text-xs font-bold transition active:scale-[0.98]"
                             title="Edit this post"
                           >
-                            <Edit3 className="h-3.5 w-3.5" />
+                            <Edit3 size={12} />
                             <span>Edit</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteScheduledPost(post.id)}
-                            className="flex items-center gap-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1.5 text-xs font-bold transition"
+                            className="flex items-center gap-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1.5 text-xs font-bold transition active:scale-[0.98]"
                             title="Delete this post"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 size={12} />
                             <span>Delete</span>
                           </button>
                         </div>
@@ -1485,167 +1541,246 @@ Keep the reply under 3 sentences. Provide a clear solution or immediate booking 
                 )}
               </div>
 
-              {/* SECTION B: Post Composer / Editor Form */}
-              <form onSubmit={handleSaveScheduledPost} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-200/60 pb-2">
-                  <h4 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                    <span>{editingPostId ? '✏️ Edit Scheduled Post' : '➕ Schedule New Post'}</span>
-                  </h4>
-                  {editingPostId && (
-                    <span className="text-[10px] font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">
-                      Editing Mode
-                    </span>
-                  )}
-                </div>
-
-                {/* Target Social Platforms Selector */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-slate-700 block">
-                    Choose Social Platforms * (Select one or many)
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {AVAILABLE_PLATFORMS.map((plat) => {
-                      const isSelected = postHandles.includes(plat.id);
-                      return (
-                        <button
-                          key={plat.id}
-                          type="button"
-                          onClick={() => togglePlatformHandle(plat.id)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                            isSelected
-                              ? 'bg-[#291E29] text-white border-[#291E29] shadow-sm'
-                              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-                          }`}
-                        >
-                          <span>{plat.icon}</span>
-                          <span>{plat.name}</span>
-                          {isSelected && <Check className="h-3 w-3 text-amber-400" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Post Caption / Textarea */}
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-700 block">
-                    Post Caption / Copy *
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={postText}
-                    onChange={(e) => setPostText(e.target.value)}
-                    placeholder="Write your post caption, promotional details, or announcement..."
-                    className="w-full rounded-2xl border border-slate-200 bg-white p-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  />
-                  <div className="flex items-center justify-between text-[10px] text-slate-400">
-                    <span>{postText.length} characters</span>
-                    <span>Supports emojis &amp; links</span>
-                  </div>
-                </div>
-
-                {/* Date & Time Picker */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                      Scheduled Date
-                    </label>
-                    <input
-                      type="date"
-                      value={postDate}
-                      onChange={(e) => setPostDate(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                      Reminder Time
-                    </label>
-                    <input
-                      type="time"
-                      value={postTime}
-                      onChange={(e) => setPostTime(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
-                    />
-                  </div>
-                </div>
-
-                {/* Attach Media Asset */}
-                <div className="space-y-2">
-                  <label className="text-[11px] font-bold text-slate-700 block">
-                    Attach Media (Photo or Video Lookbook Asset - Optional)
-                  </label>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                    <label className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0">
-                      <ImageIcon className="h-4 w-4 text-purple-600" />
-                      <span>{postMediaName ? 'Change File' : 'Upload Image / Video'}</span>
-                      <input
-                        type="file"
-                        accept="image/*,video/*"
-                        onChange={handleMediaUpload}
-                        className="hidden"
-                      />
-                    </label>
-
-                    <input
-                      type="url"
-                      value={postMediaUrl}
-                      onChange={(e) => {
-                        setPostMediaUrl(e.target.value);
-                        setPostMediaName(e.target.value ? 'web-image.jpg' : '');
-                      }}
-                      placeholder="Or paste media URL (https://...)"
-                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
-                    />
-                  </div>
-
-                  {postMediaUrl && (
-                    <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200">
-                      <div className="h-10 w-10 rounded-lg overflow-hidden border border-slate-100 shrink-0">
-                        <img src={postMediaUrl} alt="Preview" className="h-full w-full object-cover" />
-                      </div>
-                      <span className="text-xs text-slate-700 truncate flex-1 font-medium">
-                        {postMediaName || 'Media attached'}
+              {/* SECTION B: Post Composer / Editor Form WITH LIVE PHONE PREVIEW */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 pt-1">
+                {/* Form Column */}
+                <form onSubmit={handleSaveScheduledPost} className="md:col-span-7 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-200/60 pb-2">
+                    <h4 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                      <span>{editingPostId ? '✏️ Edit Scheduled Post' : '➕ Schedule New Post'}</span>
+                    </h4>
+                    {editingPostId && (
+                      <span className="text-[10px] font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">
+                        Editing Mode
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPostMediaUrl('');
-                          setPostMediaName('');
-                        }}
-                        className="text-xs font-bold text-rose-500 hover:text-rose-700 px-2 py-1"
-                      >
-                        Remove
-                      </button>
+                    )}
+                  </div>
+
+                  {/* Target Social Platforms Selector */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-700 block">
+                      Choose Social Platforms * (Select one or many)
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {AVAILABLE_PLATFORMS.map((plat) => {
+                        const isSelected = postHandles.includes(plat.id);
+                        return (
+                          <button
+                            key={plat.id}
+                            type="button"
+                            onClick={() => togglePlatformHandle(plat.id)}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all active:scale-[0.98] ${
+                              isSelected
+                                ? 'bg-[#291E29] text-white border-[#291E29] shadow-xs'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                            }`}
+                          >
+                            <span>{plat.icon}</span>
+                            <span>{plat.name}</span>
+                            {isSelected && <Check size={12} className="text-amber-400" />}
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
-                </div>
+                  </div>
 
-                {/* Submit & Cancel Buttons */}
-                <div className="pt-2 flex items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingPostId(null);
-                      setPostText('');
-                      setPostMediaUrl('');
-                      setPostMediaName('');
-                      setDayModalOpen(false);
-                    }}
-                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
-                  >
-                    Close
-                  </button>
+                  {/* Post Caption / Textarea */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-700 block">
+                      Post Caption / Copy *
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={postText}
+                      onChange={(e) => setPostText(e.target.value)}
+                      placeholder="Write your post caption, promotional details, or announcement..."
+                      className="w-full rounded-2xl border border-slate-200 bg-white p-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                    <div className="flex items-center justify-between text-[10px] text-slate-400">
+                      <span>{postText.length} characters</span>
+                      <span>Updates live preview</span>
+                    </div>
+                  </div>
 
-                  <button
-                    type="submit"
-                    className="rounded-xl bg-[#291E29] hover:bg-[#341539] text-[#FFA800] px-5 py-2 text-xs font-black shadow-md flex items-center gap-1.5 active:scale-95 transition"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    <span>{editingPostId ? 'Update Post' : 'Schedule Reminder'}</span>
-                  </button>
+                  {/* Date & Time Picker */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                        Scheduled Date
+                      </label>
+                      <input
+                        type="date"
+                        value={postDate}
+                        onChange={(e) => setPostDate(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                        Reminder Time
+                      </label>
+                      <input
+                        type="time"
+                        value={postTime}
+                        onChange={(e) => setPostTime(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Attach Media Asset */}
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-bold text-slate-700 block">
+                      Attach Media (Photo or Video Lookbook Asset - Optional)
+                    </label>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      <label className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0">
+                        <ImageIcon size={14} className="text-purple-600" />
+                        <span>{postMediaName ? 'Change File' : 'Upload Image / Video'}</span>
+                        <input
+                          type="file"
+                          accept="image/*,video/*"
+                          onChange={handleMediaUpload}
+                          className="hidden"
+                        />
+                      </label>
+
+                      <input
+                        type="url"
+                        value={postMediaUrl}
+                        onChange={(e) => {
+                          setPostMediaUrl(e.target.value);
+                          setPostMediaName(e.target.value ? 'web-image.jpg' : '');
+                        }}
+                        placeholder="Or paste media URL (https://...)"
+                        className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      />
+                    </div>
+
+                    {postMediaUrl && (
+                      <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200">
+                        <div className="h-10 w-10 rounded-lg overflow-hidden border border-slate-100 shrink-0">
+                          <img src={postMediaUrl} alt="Preview" className="h-full w-full object-cover" />
+                        </div>
+                        <span className="text-xs text-slate-700 truncate flex-1 font-medium">
+                          {postMediaName || 'Media attached'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPostMediaUrl('');
+                            setPostMediaName('');
+                          }}
+                          className="text-xs font-bold text-rose-500 hover:text-rose-700 px-2 py-1"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Submit & Cancel Buttons */}
+                  <div className="pt-2 flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPostId(null);
+                        setPostText('');
+                        setPostMediaUrl('');
+                        setPostMediaName('');
+                        setDayModalOpen(false);
+                      }}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition active:scale-[0.98]"
+                    >
+                      Close
+                    </button>
+
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-[#291E29] hover:bg-[#341539] text-[#FFA800] px-5 py-2 text-xs font-black shadow-md flex items-center gap-1.5 active:scale-[0.98] transition"
+                    >
+                      <Check size={14} />
+                      <span>{editingPostId ? 'Update Post' : 'Schedule Reminder'}</span>
+                    </button>
+                  </div>
+                </form>
+
+                {/* Right Column: Live Phone Mockup Preview */}
+                <div className="md:col-span-5 hidden md:flex flex-col space-y-2">
+                  <div className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <Smartphone size={13} className="text-[#702D7B]" />
+                    <span>Live Post Preview</span>
+                  </div>
+
+                  <div className="rounded-[30px] border-4 border-slate-800 bg-slate-900 p-2 shadow-xl flex-1 flex flex-col">
+                    <div className="rounded-[22px] bg-white overflow-hidden text-slate-900 flex-1 flex flex-col justify-between">
+                      {/* Top Phone Status Bar */}
+                      <div>
+                        <div className="bg-slate-50 px-3.5 py-1.5 border-b border-slate-100 flex items-center justify-between text-[10px] font-bold text-slate-500">
+                          <span>9:41</span>
+                          <div className="flex items-center gap-1">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            <span className="text-[9px]">5G</span>
+                          </div>
+                        </div>
+
+                        {/* Platform Header */}
+                        <div className="p-2.5 border-b border-slate-100 flex items-center justify-between">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="h-6 w-6 rounded-full bg-[#291E29] text-[#FFA800] flex items-center justify-center font-bold text-[10px] shrink-0">
+                              {tenant.name.slice(0, 1)}
+                            </div>
+                            <div className="min-w-0">
+                              <span className="font-extrabold text-[11px] text-slate-900 block truncate leading-tight">
+                                {tenant.name}
+                              </span>
+                              <span className="text-[9px] text-slate-400 block truncate leading-tight">
+                                @{tenant.slug} · Sponsored
+                              </span>
+                            </div>
+                          </div>
+                          <span className="text-xs text-slate-400">•••</span>
+                        </div>
+
+                        {/* Media or Visual Mock */}
+                        {postMediaUrl ? (
+                          <div className="h-40 w-full bg-slate-100 overflow-hidden">
+                            <img src={postMediaUrl} alt="Post asset" className="h-full w-full object-cover" />
+                          </div>
+                        ) : (
+                          <div className="h-32 w-full bg-gradient-to-br from-purple-100 via-pink-50 to-amber-50 flex flex-col items-center justify-center p-3 text-center">
+                            <Sparkles size={18} className="text-[#702D7B] mb-1" />
+                            <span className="text-[10px] font-bold text-[#702D7B]">Media Preview</span>
+                            <span className="text-[9px] text-slate-400 mt-0.5">Attach a photo or graphic</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Engagement Actions & Caption */}
+                      <div className="p-2.5 space-y-2">
+                        <div className="flex items-center justify-between text-slate-600 text-xs">
+                          <div className="flex items-center gap-2.5">
+                            <span>❤️</span>
+                            <span>💬</span>
+                            <span>↗️</span>
+                          </div>
+                          <span>🔖</span>
+                        </div>
+
+                        <p className="text-[11px] text-slate-800 line-clamp-3 leading-relaxed font-normal">
+                          <strong className="font-bold text-slate-900 mr-1">@{tenant.slug}</strong>
+                          {postText || 'Your post caption and promotional details will preview here live...'}
+                        </p>
+
+                        <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between text-[9px] text-slate-500">
+                          <span className="truncate max-w-[140px]">bio: {tenant.slug}.withluna.tech</span>
+                          <span className="font-extrabold text-[#702D7B]">Book Now</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </form>
+              </div>
             </div>
           </div>
         )}
