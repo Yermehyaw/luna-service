@@ -24,8 +24,9 @@ export default function Home() {
 
       <section className="px-3 pt-3 sm:px-5">
         <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#291E29] via-[#341539] to-[#52215A] px-6 py-16 text-[#FFF6E9] sm:px-12 lg:py-24">
-          <div className="lu-drift pointer-events-none absolute -left-24 top-8 h-80 w-80 rounded-full bg-[#BA68D7]/40 blur-3xl" />
-          <div className="lu-drift pointer-events-none absolute -bottom-24 right-10 h-80 w-80 rounded-full bg-[#FFA800]/25 blur-3xl" style={{ animationDelay: '-7s' }} />
+          {/* Subtle human-crafted ambient lighting (replaces generic AI blur blobs) */}
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_50%_at_20%_20%,rgba(186,104,215,0.18),transparent_70%)]" />
+          <div className="pointer-events-none absolute -bottom-16 -right-16 h-72 w-72 rounded-full bg-[#FFA800]/10 blur-2xl" />
           <div className="relative grid items-center gap-14 lg:grid-cols-[1.15fr_0.85fr]">
             <div>
               <h1 className="font-title text-4xl font-bold leading-[1.02] sm:text-6xl lg:text-7xl">Get booked, stay visible and answer customers faster.</h1>
