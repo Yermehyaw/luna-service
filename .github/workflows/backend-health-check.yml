@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: Ping /health
         env:
-          HEALTH_URL: https://withluna-backend.onrender.com/health
+          HEALTH_URL: https://luna-service-001.onrender.com/health
         run: |
           response=$(curl --fail --silent --show-error --location \
             --max-time 120 --retry 2 --retry-delay 10 --retry-connrefused \
