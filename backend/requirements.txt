@@ -6,7 +6,7 @@ pydantic
 pydantic-settings
 redis
 pyjwt
-psycopg[binary}
+psycopg[binary]
 
 # AI - local classification (Social Studio sentiment + intent, trends) & external clients
 transformers
