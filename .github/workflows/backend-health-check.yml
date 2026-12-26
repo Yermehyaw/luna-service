@@ -15,7 +15,7 @@ concurrency:
 jobs:
   health:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
       - name: Ping /health
         env:
@@ -25,4 +25,14 @@ jobs:
             --max-time 120 --retry 2 --retry-delay 10 --retry-connrefused \
             "$HEALTH_URL")
           echo "$response"
-          python3 -c 'import json, sys; data = json.load(sys.stdin); assert data.get("status") == "healthy", f"unexpected status: {data.get(\"status\")}"; assert data.get("checks", {}).get("database") == "ok", f"database unhealthy: {data.get(\"checks\")}"' <<< "$response"
+          RESPONSE="$response" python3 - <<'PY'
+          import json
+          import os
+
+          data = json.loads(os.environ["RESPONSE"])
+          status = data.get("status")
+          checks = data.get("checks", {})
+
+          assert status == "healthy", f"unexpected status: {status}"
+          assert checks.get("database") == "ok", f"database unhealthy: {checks}"
+          PY
